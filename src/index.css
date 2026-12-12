@@ -1,0 +1,44 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@layer base {
+  html {
+    font-family: "Noto Sans", "Noto Sans Kannada", "Noto Sans Devanagari", sans-serif;
+    font-size: 18px;
+    font-weight: 400;
+    color: #111827;
+    background-color: #ffffff;
+  }
+
+  body {
+    font-family: "Noto Sans", "Noto Sans Kannada", "Noto Sans Devanagari", sans-serif;
+    font-size: 18px;
+    font-weight: 400;
+    line-height: 1.5;
+    color: #111827;
+    background-color: #ffffff;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 3px solid #1E3A5F;
+    outline-offset: 2px;
+  }
+
+  button:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

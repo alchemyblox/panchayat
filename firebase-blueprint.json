@@ -1,0 +1,367 @@
+{
+  "entities": {
+    "Panchayat": {
+      "title": "Panchayat",
+      "description": "A village panchayat with geographic boundary and sample flag.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "district": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "taluk": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "centerLat": {
+          "type": "number"
+        },
+        "centerLng": {
+          "type": "number"
+        },
+        "radiusMeters": {
+          "type": "number"
+        },
+        "isSample": {
+          "type": "boolean"
+        }
+      },
+      "required": ["name", "district", "taluk", "centerLat", "centerLng", "radiusMeters", "isSample"]
+    },
+    "Official": {
+      "title": "Official",
+      "description": "Maps a panchayat official account to their assigned panchayat.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "panchayatId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["official", "admin"]
+        }
+      },
+      "required": ["uid", "email", "name", "panchayatId", "role"]
+    },
+    "Device": {
+      "title": "Device",
+      "description": "Tracks anonymous citizen device report activity and admin block state.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "panchayatId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "blocked": {
+          "type": "boolean"
+        },
+        "blockedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "blockedBy": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "lastReportAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "panchayatId", "blocked"]
+    },
+    "Issue": {
+      "title": "Issue",
+      "description": "A local civic issue reported by a citizen device in a panchayat.",
+      "type": "object",
+      "properties": {
+        "panchayatId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reporterUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "photoUrl": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 700000
+        },
+        "audioUrl": {
+          "type": "string",
+          "maxLength": 700000
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "kn", "hi"]
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "dueAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "overdue", "under_review", "closed"]
+        },
+        "supportCount": {
+          "type": "number"
+        },
+        "hidden": {
+          "type": "boolean"
+        },
+        "closingNote": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "closingPhotoUrl": {
+          "type": "string",
+          "maxLength": 700000
+        },
+        "closedBy": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "closedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "solutionNote": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "solutionPhotoUrl": {
+          "type": "string",
+          "maxLength": 700000
+        },
+        "solutionVolunteerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "solutionVolunteerName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "solutionSubmittedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "solutionReviewStatus": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "solutionReviewFeedback": {
+          "type": "string",
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "panchayatId",
+        "reporterUid",
+        "photoUrl",
+        "description",
+        "language",
+        "lat",
+        "lng",
+        "createdAt",
+        "dueAt",
+        "updatedAt",
+        "status",
+        "supportCount",
+        "hidden"
+      ]
+    },
+    "Supporter": {
+      "title": "Supporter",
+      "description": "Records a single device supporting an existing issue.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "issueId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "panchayatId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "issueId", "panchayatId", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Official in-app deadline or overdue notification for an issue.",
+      "type": "object",
+      "properties": {
+        "panchayatId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "issueId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["due_soon", "overdue"]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["panchayatId", "issueId", "type", "message", "read", "createdAt"]
+    },
+    "VolunteerRegistration": {
+      "title": "VolunteerRegistration",
+      "description": "Records citizen enrollment in Karnataka Government volunteer schemes.",
+      "type": "object",
+      "properties": {
+        "panchayatId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "volunteerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "schemeId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "schemeTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "volunteerName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "registeredAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["panchayatId", "volunteerUid", "schemeId", "schemeTitle", "registeredAt"]
+    }
+  },
+  "firestore": {
+    "/panchayats/{panchayatId}": {
+      "schema": { "$ref": "#/entities/Panchayat" },
+      "description": "Village panchayats with coordinates and radius."
+    },
+    "/officials/{uid}": {
+      "schema": { "$ref": "#/entities/Official" },
+      "description": "Panchayat official accounts scoped to a single panchayat."
+    },
+    "/devices/{uid}": {
+      "schema": { "$ref": "#/entities/Device" },
+      "description": "Anonymous device state and admin block status."
+    },
+    "/issues/{issueId}": {
+      "schema": { "$ref": "#/entities/Issue" },
+      "description": "Reported village issues."
+    },
+    "/issues/{issueId}/supporters/{uid}": {
+      "schema": { "$ref": "#/entities/Supporter" },
+      "description": "One record per supporting device per issue."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Official in-app alerts for due-soon and overdue issues."
+    },
+    "/volunteer_registrations/{registrationId}": {
+      "schema": { "$ref": "#/entities/VolunteerRegistration" },
+      "description": "Government scheme volunteer enrollments by citizens."
+    }
+  }
+}

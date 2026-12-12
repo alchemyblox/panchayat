@@ -1,0 +1,6 @@
+{
+  "name": "Panchayat Issues",
+  "description": "Report local village panchayat problems with a photo and voice note, and help officials track and resolve them.",
+  "requestFramePermissions": ["camera", "microphone", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

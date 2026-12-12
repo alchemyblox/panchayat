@@ -1,0 +1,398 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isProjectAdmin() {
+      return isSignedIn()
+        && ('email_verified' in request.auth.token)
+        && request.auth.token.email_verified == true
+        && ('email' in request.auth.token)
+        && request.auth.token.email == 'sasivadan91@gmail.com';
+    }
+
+    function isOfficialAccount() {
+      return isSignedIn()
+        && ('firebase' in request.auth.token)
+        && ('sign_in_provider' in request.auth.token.firebase)
+        && request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && exists(/databases/$(database)/documents/officials/$(request.auth.uid));
+    }
+
+    function isSuperAdmin() {
+      return isProjectAdmin()
+        || (isOfficialAccount()
+          && get(/databases/$(database)/documents/officials/$(request.auth.uid)).data.role == 'admin');
+    }
+
+    function isAnyOfficial() {
+      return isProjectAdmin() || isOfficialAccount();
+    }
+
+    function isOfficialFor(panchayatId) {
+      return isSuperAdmin()
+        || (isOfficialAccount()
+          && get(/databases/$(database)/documents/officials/$(request.auth.uid)).data.panchayatId == panchayatId);
+    }
+
+    function isInPanchayat(panchayatId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/devices/$(request.auth.uid))
+        && get(/databases/$(database)/documents/devices/$(request.auth.uid)).data.panchayatId == panchayatId;
+    }
+
+    // Validation Blueprints
+    function isValidPanchayat(data) {
+      return data.keys().hasAll(['name', 'district', 'taluk', 'centerLat', 'centerLng', 'radiusMeters', 'isSample'])
+        && data.keys().hasOnly(['name', 'district', 'taluk', 'centerLat', 'centerLng', 'radiusMeters', 'isSample'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.district is string && data.district.size() >= 2 && data.district.size() <= 80
+        && data.taluk is string && data.taluk.size() >= 2 && data.taluk.size() <= 80
+        && data.centerLat is number
+        && data.centerLng is number
+        && data.radiusMeters is number && data.radiusMeters > 0 && data.radiusMeters <= 100000
+        && data.isSample is bool;
+    }
+
+    function isValidOfficial(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'name', 'panchayatId', 'role'])
+        && data.keys().hasOnly(['uid', 'email', 'name', 'panchayatId', 'role'])
+        && data.uid == uid && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && isValidId(data.panchayatId)
+        && data.role in ['official', 'admin'];
+    }
+
+    function isValidDevice(data, uid) {
+      return data.keys().hasAll(['uid', 'panchayatId', 'blocked'])
+        && data.keys().hasOnly(['uid', 'panchayatId', 'blocked', 'blockedAt', 'blockedBy', 'lastReportAt'])
+        && data.uid == uid && isValidId(data.uid)
+        && isValidId(data.panchayatId)
+        && data.blocked is bool
+        && (!('blockedAt' in data) || data.blockedAt == null || data.blockedAt is timestamp)
+        && (!('blockedBy' in data) || data.blockedBy == null || (data.blockedBy is string && data.blockedBy.size() <= 120))
+        && (!('lastReportAt' in data) || data.lastReportAt == null || data.lastReportAt is timestamp);
+    }
+
+    function isValidIssue(data) {
+      return data.keys().hasAll([
+          'panchayatId', 'reporterUid', 'photoUrl', 'description',
+          'language', 'lat', 'lng', 'createdAt', 'dueAt', 'updatedAt',
+          'status', 'supportCount', 'hidden'
+        ])
+        && data.keys().hasOnly([
+          'panchayatId', 'reporterUid', 'photoUrl', 'audioUrl', 'description',
+          'language', 'lat', 'lng', 'createdAt', 'dueAt', 'updatedAt',
+          'status', 'supportCount', 'hidden', 'closingNote', 'closingPhotoUrl',
+          'closedBy', 'closedAt', 'solutionNote', 'solutionPhotoUrl',
+          'solutionVolunteerUid', 'solutionVolunteerName', 'solutionSubmittedAt',
+          'solutionReviewStatus', 'solutionReviewFeedback'
+        ])
+        && isValidId(data.panchayatId)
+        && isValidId(data.reporterUid)
+        && data.photoUrl is string && data.photoUrl.size() >= 5 && data.photoUrl.size() <= 700000
+        && (!('audioUrl' in data) || data.audioUrl == null || (data.audioUrl is string && data.audioUrl.size() <= 700000))
+        && data.description is string && data.description.size() <= 1000
+        && data.language in ['en', 'kn', 'hi']
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.createdAt is timestamp
+        && data.dueAt is timestamp
+        && data.updatedAt is timestamp
+        && data.status in ['open', 'overdue', 'under_review', 'closed']
+        && data.supportCount is number && data.supportCount >= 1 && data.supportCount <= 100000
+        && data.hidden is bool
+        && (!('closingNote' in data) || data.closingNote == null || (data.closingNote is string && data.closingNote.size() <= 1000))
+        && (!('closingPhotoUrl' in data) || data.closingPhotoUrl == null || (data.closingPhotoUrl is string && data.closingPhotoUrl.size() <= 700000))
+        && (!('closedBy' in data) || data.closedBy == null || (data.closedBy is string && data.closedBy.size() <= 120))
+        && (!('closedAt' in data) || data.closedAt == null || data.closedAt is timestamp)
+        && (!('solutionNote' in data) || data.solutionNote == null || (data.solutionNote is string && data.solutionNote.size() <= 1000))
+        && (!('solutionPhotoUrl' in data) || data.solutionPhotoUrl == null || (data.solutionPhotoUrl is string && data.solutionPhotoUrl.size() <= 700000))
+        && (!('solutionVolunteerUid' in data) || data.solutionVolunteerUid == null || (data.solutionVolunteerUid is string && isValidId(data.solutionVolunteerUid)))
+        && (!('solutionVolunteerName' in data) || data.solutionVolunteerName == null || (data.solutionVolunteerName is string && data.solutionVolunteerName.size() <= 120))
+        && (!('solutionSubmittedAt' in data) || data.solutionSubmittedAt == null || data.solutionSubmittedAt is timestamp)
+        && (!('solutionReviewStatus' in data) || data.solutionReviewStatus == null || data.solutionReviewStatus in ['pending', 'approved', 'rejected'])
+        && (!('solutionReviewFeedback' in data) || data.solutionReviewFeedback == null || (data.solutionReviewFeedback is string && data.solutionReviewFeedback.size() <= 1000));
+    }
+
+    function isValidVolunteerRegistration(data, uid) {
+      return data.keys().hasAll(['panchayatId', 'volunteerUid', 'schemeId', 'schemeTitle', 'registeredAt'])
+        && data.keys().hasOnly(['panchayatId', 'volunteerUid', 'schemeId', 'schemeTitle', 'volunteerName', 'registeredAt'])
+        && isValidId(data.panchayatId)
+        && data.volunteerUid == uid && isValidId(data.volunteerUid)
+        && data.schemeId is string && data.schemeId.size() >= 2 && data.schemeId.size() <= 80
+        && data.schemeTitle is string && data.schemeTitle.size() >= 2 && data.schemeTitle.size() <= 160
+        && (!('volunteerName' in data) || (data.volunteerName is string && data.volunteerName.size() <= 120))
+        && data.registeredAt is timestamp;
+    }
+
+    function isValidSupporter(data, issueId, uid) {
+      return data.keys().hasAll(['uid', 'issueId', 'panchayatId', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'issueId', 'panchayatId', 'createdAt'])
+        && data.uid == uid && isValidId(data.uid)
+        && data.issueId == issueId && isValidId(data.issueId)
+        && isValidId(data.panchayatId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['panchayatId', 'issueId', 'type', 'message', 'read', 'createdAt'])
+        && data.keys().hasOnly(['panchayatId', 'issueId', 'type', 'message', 'read', 'createdAt'])
+        && isValidId(data.panchayatId)
+        && isValidId(data.issueId)
+        && data.type in ['due_soon', 'overdue']
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 300
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    // 1. Panchayats
+    match /panchayats/{panchayatId} {
+      allow get: if isSignedIn() && isValidId(panchayatId);
+      allow list: if isSignedIn() && resource.data.radiusMeters > 0;
+      allow create: if isSignedIn()
+        && isValidId(panchayatId)
+        && isValidPanchayat(incoming())
+        && (
+          (panchayatId in ['hesaraghatta-gp', 'kanakapura-rp', 'devanahalli-tp'] && incoming().isSample == true)
+          || (panchayatId.matches('^ka-gp-[0-9]+$') && incoming().isSample == false)
+          || isSuperAdmin()
+        );
+      allow update: if isSuperAdmin() && isValidId(panchayatId) && isValidPanchayat(incoming());
+      allow delete: if isSuperAdmin() && isValidId(panchayatId);
+    }
+
+    // 2. Officials
+    match /officials/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isSuperAdmin());
+      allow list: if isSuperAdmin() && resource.data.uid is string;
+      allow create, update: if isSuperAdmin() && isValidId(uid) && isValidOfficial(incoming(), uid);
+      allow delete: if isSuperAdmin() && isValidId(uid);
+    }
+
+    // 3. Devices
+    match /devices/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || (resource != null && isAnyOfficial()));
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAnyOfficial());
+      allow create: if isSignedIn()
+        && isValidId(uid)
+        && isOwner(uid)
+        && isValidDevice(incoming(), uid)
+        && incoming().blocked == false
+        && (!('blockedAt' in incoming()) || incoming().blockedAt == null)
+        && (!('blockedBy' in incoming()) || incoming().blockedBy == null)
+        && exists(/databases/$(database)/documents/panchayats/$(incoming().panchayatId));
+      allow update: if isSignedIn()
+        && isValidId(uid)
+        && isValidDevice(incoming(), uid)
+        && incoming().uid == existing().uid
+        && (
+          (isOwner(uid)
+            && incoming().blocked == existing().blocked
+            && (!('blockedAt' in incoming()) ? !('blockedAt' in existing()) : incoming().blockedAt == existing().blockedAt)
+            && (!('blockedBy' in incoming()) ? !('blockedBy' in existing()) : incoming().blockedBy == existing().blockedBy)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['panchayatId', 'lastReportAt']))
+          || (isOfficialFor(existing().panchayatId)
+            && incoming().panchayatId == existing().panchayatId
+            && incoming().diff(existing()).affectedKeys().hasOnly(['blocked', 'blockedAt', 'blockedBy']))
+        );
+      allow delete: if isProjectAdmin() && isValidId(uid);
+    }
+
+    // 4. Issues
+    match /issues/{issueId} {
+      allow get: if isSignedIn()
+        && isValidId(issueId)
+        && (
+          isAnyOfficial()
+          || (isInPanchayat(existing().panchayatId)
+            && (existing().hidden == false || existing().reporterUid == request.auth.uid))
+        );
+      allow list: if isSignedIn()
+        && (
+          isAnyOfficial()
+          || (isInPanchayat(existing().panchayatId)
+            && (existing().hidden == false || existing().reporterUid == request.auth.uid))
+        );
+      allow create: if isSignedIn()
+        && isValidId(issueId)
+        && isValidIssue(incoming())
+        && incoming().reporterUid == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().supportCount == 1
+        && incoming().hidden == false
+        && (!('closingNote' in incoming()) || incoming().closingNote == null)
+        && (!('closingPhotoUrl' in incoming()) || incoming().closingPhotoUrl == null)
+        && (!('closedBy' in incoming()) || incoming().closedBy == null)
+        && (!('closedAt' in incoming()) || incoming().closedAt == null)
+        && (!('solutionNote' in incoming()) || incoming().solutionNote == null)
+        && (!('solutionPhotoUrl' in incoming()) || incoming().solutionPhotoUrl == null)
+        && (!('solutionVolunteerUid' in incoming()) || incoming().solutionVolunteerUid == null)
+        && (!('solutionSubmittedAt' in incoming()) || incoming().solutionSubmittedAt == null)
+        && (!('solutionReviewStatus' in incoming()) || incoming().solutionReviewStatus == null)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/panchayats/$(incoming().panchayatId))
+        && isInPanchayat(incoming().panchayatId)
+        && get(/databases/$(database)/documents/devices/$(request.auth.uid)).data.blocked == false;
+      allow update: if isSignedIn()
+        && isValidId(issueId)
+        && isValidIssue(incoming())
+        && incoming().panchayatId == existing().panchayatId
+        && incoming().reporterUid == existing().reporterUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Support an open, overdue, or under_review visible issue atomically
+          (isInPanchayat(existing().panchayatId)
+            && existing().status != 'closed'
+            && existing().hidden == false
+            && incoming().diff(existing()).affectedKeys().hasOnly(['supportCount', 'updatedAt'])
+            && incoming().supportCount == existing().supportCount + 1
+            && existsAfter(/databases/$(database)/documents/issues/$(issueId)/supporters/$(request.auth.uid)))
+          ||
+          // Action 2: Mark open issue as overdue once dueAt has passed
+          ((isOfficialFor(existing().panchayatId) || isInPanchayat(existing().panchayatId))
+            && existing().status == 'open'
+            && request.time > existing().dueAt
+            && incoming().status == 'overdue'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+          ||
+          // Action 3: Official closes issue directly
+          (isOfficialFor(existing().panchayatId)
+            && existing().status != 'closed'
+            && incoming().status == 'closed'
+            && incoming().closingNote is string
+            && incoming().closingNote.size() >= 10
+            && incoming().closedBy is string
+            && incoming().closedBy.size() >= 1
+            && incoming().closedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'closingNote', 'closingPhotoUrl', 'closedBy', 'closedAt', 'updatedAt']))
+          ||
+          // Action 4: Official hides or unhides issue
+          (isOfficialFor(existing().panchayatId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['hidden', 'updatedAt']))
+          ||
+          // Action 5: Citizen/Volunteer submits solution for review
+          (isInPanchayat(existing().panchayatId)
+            && (existing().status == 'open' || existing().status == 'overdue')
+            && incoming().status == 'under_review'
+            && incoming().solutionNote is string
+            && incoming().solutionNote.size() >= 10
+            && incoming().solutionPhotoUrl is string
+            && incoming().solutionPhotoUrl.size() >= 5
+            && incoming().solutionVolunteerUid == request.auth.uid
+            && incoming().solutionSubmittedAt == request.time
+            && incoming().solutionReviewStatus == 'pending'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'solutionNote', 'solutionPhotoUrl', 'solutionVolunteerUid',
+              'solutionVolunteerName', 'solutionSubmittedAt', 'solutionReviewStatus', 'updatedAt'
+            ]))
+          ||
+          // Action 6: Official approves volunteer solution and closes issue
+          (isOfficialFor(existing().panchayatId)
+            && existing().status == 'under_review'
+            && incoming().status == 'closed'
+            && incoming().closedBy is string
+            && incoming().closedBy.size() >= 1
+            && incoming().closedAt == request.time
+            && incoming().solutionReviewStatus == 'approved'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'closingNote', 'closingPhotoUrl', 'closedBy', 'closedAt',
+              'solutionReviewStatus', 'solutionReviewFeedback', 'updatedAt'
+            ]))
+          ||
+          // Action 7: Official rejects volunteer solution and sends back to open or overdue
+          (isOfficialFor(existing().panchayatId)
+            && existing().status == 'under_review'
+            && (incoming().status == 'open' || incoming().status == 'overdue')
+            && incoming().solutionReviewStatus == 'rejected'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'solutionReviewStatus', 'solutionReviewFeedback', 'updatedAt'
+            ]))
+        );
+      allow delete: if (isAnyOfficial() || isProjectAdmin() || isSuperAdmin() || isOfficialFor(existing().panchayatId)) && isValidId(issueId);
+
+      // 5. Supporters subcollection
+      match /supporters/{uid} {
+        allow get: if isSignedIn()
+          && isValidId(issueId)
+          && isValidId(uid)
+          && (isOwner(uid) || isAnyOfficial());
+        allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAnyOfficial());
+        allow create: if isSignedIn()
+          && isValidId(issueId)
+          && isValidId(uid)
+          && isOwner(uid)
+          && isValidSupporter(incoming(), issueId, uid)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/issues/$(issueId))
+          && isInPanchayat(incoming().panchayatId)
+          && get(/databases/$(database)/documents/issues/$(issueId)).data.status != 'closed'
+          && get(/databases/$(database)/documents/issues/$(issueId)).data.hidden == false
+          && incoming().panchayatId == get(/databases/$(database)/documents/issues/$(issueId)).data.panchayatId
+          && getAfter(/databases/$(database)/documents/issues/$(issueId)).data.supportCount == get(/databases/$(database)/documents/issues/$(issueId)).data.supportCount + 1;
+        allow update, delete: if false;
+      }
+    }
+
+    // 6. Notifications (for Panchayat Officials)
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && isAnyOfficial();
+      allow list: if isSignedIn() && isAnyOfficial();
+      allow create: if isSignedIn()
+        && isValidId(notificationId)
+        && isValidNotification(incoming())
+        && isOfficialFor(incoming().panchayatId)
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/issues/$(incoming().issueId));
+      allow update: if isSignedIn()
+        && isValidId(notificationId)
+        && isValidNotification(incoming())
+        && isOfficialFor(existing().panchayatId)
+        && incoming().panchayatId == existing().panchayatId
+        && incoming().issueId == existing().issueId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if (isAnyOfficial() || isProjectAdmin() || isSuperAdmin() || isOfficialFor(existing().panchayatId)) && isValidId(notificationId);
+    }
+
+    // 7. Volunteer Registrations (Karnataka Govt Volunteer Schemes)
+    match /volunteer_registrations/{registrationId} {
+      allow get: if isSignedIn() && isValidId(registrationId) && (existing().volunteerUid == request.auth.uid || isAnyOfficial());
+      allow list: if isSignedIn() && (existing().volunteerUid == request.auth.uid || isAnyOfficial());
+      allow create: if isSignedIn()
+        && isValidId(registrationId)
+        && isValidVolunteerRegistration(incoming(), request.auth.uid)
+        && incoming().registeredAt == request.time
+        && exists(/databases/$(database)/documents/panchayats/$(incoming().panchayatId))
+        && isInPanchayat(incoming().panchayatId);
+      allow update, delete: if (isProjectAdmin() || isSuperAdmin() || isOfficialFor(existing().panchayatId)) && isValidId(registrationId);
+    }
+  }
+}
